@@ -1820,6 +1820,63 @@ install_claude_code() {
 }
 
 #--------------------------------------------------
+# opencode (for Termux)
+#--------------------------------------------------
+
+install_opencode() {
+  info "Start: ${FUNCNAME[0]}"
+
+  if cmd_exists opencode; then
+    info "opencode already installed."
+    return 0
+  fi
+
+  if [ -z "${TERMUX_VERSION:-}" ]; then
+    info "opencode install only supported on Termux."
+    return 0
+  fi
+
+  check_command curl
+  check_command dpkg
+
+  # install glibc dependencies
+  info "Installing glibc dependencies..."
+  apt install -y glibc-repo || true
+  apt update -y
+  apt install -y glibc openssl-glibc apt
+
+  # get latest .deb from GitHub releases
+  info "Fetching latest opencode release..."
+  local api_url="https://api.github.com/repos/Hope2333/opencode-termux/releases/latest"
+  local deb_url
+  deb_url=$(curl -fsSL "$api_url" | grep -oP '"browser_download_url":\s*"[^"]*_aarch64\.deb"' | head -1 | sed 's/"browser_download_url":\s*"//;s/"//')
+
+  if [ -z "$deb_url" ]; then
+    error "Failed to find opencode .deb in latest release."
+    return 1
+  fi
+
+  info "Downloading: $deb_url"
+  local tmp_deb
+  tmp_deb="$(mktemp).deb"
+  curl -fsSL "$deb_url" -o "$tmp_deb"
+
+  info "Installing opencode..."
+  apt install -y "$tmp_deb"
+  rm -f "$tmp_deb"
+
+  if cmd_exists opencode; then
+    info "opencode installed successfully."
+  else
+    error "opencode installation failed."
+    return 1
+  fi
+
+  info "End: ${FUNCNAME[0]}"
+  return 0
+}
+
+#--------------------------------------------------
 # devbox
 #--------------------------------------------------
 
@@ -1998,6 +2055,7 @@ setup_termux() {
   info "Start: ${FUNCNAME[0]}"
 
   "$SCRIPT_DIR"/assets/scripts/setup-termux.sh
+  install_opencode
 
   info "End: ${FUNCNAME[0]}"
   return 0
@@ -2839,6 +2897,9 @@ i | install)
     ;;
   nix)
     install_nix
+    ;;
+  opencode)
+    install_opencode
     ;;
   # nvm)
   #   install_nvm
